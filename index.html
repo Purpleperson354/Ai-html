@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Cursed Chess vs ChatGPT</title>
+<script src="https://puter.com"></script>
+</head>
+<body style="margin:0;overflow:hidden;background:white;display:flex;justify-content:center;align-items:center;height:100vh;touch-action:manipulation">
+<canvas id="c" width="360" height="516" style="background:white;border:2px solid black;width:100%;max-width:420px"></canvas>
+<script>
+x=c.getContext("2d");S=40;sl=-1;sp=0;ov=0;iq=3;rc0=1;usr="";
+st="Your Turn (Every piece EXCEPT itself)";
+mg="Tap here to SIGN IN and play real ChatGPT!";
+b=[];vm=[];pt0=[];V={K:999,Q:9,R:5,B:3,N:3,P:1,k:999,q:9,r:5,b:3,n:3,p:1};
+
+function rst(){
+  b=["rnbqkbnr","pppppppp","........","........","........","........","PPPPPPPP","RNBQKBNR"].join("").split("");
+  sl=-1;sp=0;ov=0;vm=[];pt0=[];
+  st="Your Turn (Every piece EXCEPT itself)";
+  mg=usr?"Signed in as "+usr+"! Make your move.":"Tap here to SIGN IN and play real ChatGPT!";
+}
+rst();
+
+function iw(p){return p>="A"&&p<="Z"}
+function ib(p){return p>="a"&&p<="z"}
+
+function drP(p,cx,cy){
+  w=iw(p);u=p.toUpperCase();
+  x.fillStyle=w?"white":"black";x.strokeStyle="black";x.lineWidth=2;
+  x.beginPath();x.rect(cx-11,cy+9,22,5);
+  if(u=="P"){x.moveTo(cx-8,cy+9);x.lineTo(cx-4,cy);x.lineTo(cx+4,cy);x.lineTo(cx+8,cy+9);x.closePath();x.moveTo(cx+6,cy-5);x.arc(cx,cy-5,6,0,7)}
+  else if(u=="R"){x.rect(cx-8,cy-6,16,15);x.rect(cx-10,cy-11,20,5)}
+  else if(u=="B"){x.moveTo(cx-9,cy+9);x.lineTo(cx-7,cy-2);x.lineTo(cx,cy-14);x.lineTo(cx+7,cy-2);x.lineTo(cx+9,cy+9);x.closePath();x.moveTo(cx-2,cy-7);x.lineTo(cx+3,cy-3)}
+  else if(u=="N"){x.moveTo(cx-8,cy+9);x.lineTo(cx-6,cy-7);x.lineTo(cx+2,cy-12);x.lineTo(cx+9,cy-4);x.lineTo(cx+2,cy);x.lineTo(cx+7,cy+9);x.closePath()}
+  else if(u=="Q"){x.moveTo(cx-8,cy+9);x.lineTo(cx-11,cy-7);x.lineTo(cx-4,cy-1);x.lineTo(cx,cy-11);x.lineTo(cx+4,cy-1);x.lineTo(cx+11,cy-7);x.lineTo(cx+8,cy+9);x.closePath()}
+  else{x.rect(cx-8,cy-4,16,13);x.rect(cx-2,cy-14,4,10);x.rect(cx-6,cy-11,12,4)}
+  x.fill();x.stroke();
+}
+
+function okM(f,t,u,w0){
+  fr=Math.floor(f/8);fc=f%8;tr=Math.floor(t/8);tc=t%8;dr=tr-fr;dc=tc-fc;
+  if(!dr&&!dc)return 0;
+  if(u=="P"){
+    d=w0?-1:1;sr=w0?6:1;
+    if(!dc&&dr==d&&b[t]==".")return 1;
+    if(!dc&&fr==sr&&dr==d+d&&b[f+Math.imul(d,8)]=="."&&b[t]==".")return 1;
+    if(Math.abs(dc)==1&&dr==d&&b[t]!=".")return 1;
+    return 0;
+  }
+  if(u=="N")return(Math.abs(dr)==2&&Math.abs(dc)==1)||(Math.abs(dr)==1&&Math.abs(dc)==2);
+  if(u=="K")return Math.abs(dr)<=1&&Math.abs(dc)<=1;
+  if(u=="B"&&Math.abs(dr)!=Math.abs(dc))return 0;
+  if(u=="R"&&dr!=0&&dc!=0)return 0;
+  if(u=="Q"&&dr!=0&&dc!=0&&Math.abs(dr)!=Math.abs(dc))return 0;
+  s1=Math.sign(dr);s2=Math.sign(dc);r0=fr+s1;c0=fc+s2;
+  while(r0!=tr||c0!=tc){if(b[Math.imul(r0,8)+c0]!=".")return 0;r0+=s1;c0+=s2}
+  return 1;
+}
+
+function okW(f,t){u=b[f];for(tp of"PNBRQK")if(tp!=u&&okM(f,t,tp,1))return 1;return 0}
+function sel(i0){sl=i0;vm=[];for(t=0;t<64;t++)if(!iw(b[t])&&okW(i0,t))vm[t]=1;st=b[i0]+" selected (Not "+b[i0]+" moves!)"}
+function sq(i0){return"abcdefgh"[i0%8]+(8-Math.floor(i0/8))}
+function pSq(s){if(!s||s.length<2)return -1;c="abcdefgh".indexOf(s[0].toLowerCase());r=8-parseInt(s[1]);return(c>=0&&r>=0&&r<8)?Math.imul(r,8)+c:-1}
+
+async function lgn(){
+  try{
+    await puter.auth.signIn();
+    u=await puter.auth.getUser();
+    usr=u.username;
+    mg="Signed in as "+usr+"! Real ChatGPT is live.";
+  }catch(e){mg="Sign-in closed. Tap box to try again."}
+}
+
+async function gpt(){
+  if(!usr){await lgn();if(!usr){st="Your Turn (Sign in required)";return}}
+  bd="";for(r=0;r<8;r++)bd+=(8-r)+":"+b.slice(Math.imul(r,8),Math.imul(r+1,8)).join("")+" ";
+  try{
+    res=await puter.ai.chat(
+      'You are Black in chaotic cursed chess vs '+usr+'. Reply ONLY raw JSON: {"from":"e7","to":"e5","spawn":"","msg":"funny trash talk under 80 chars"}. You can play legal moves OR make hilarious illegal moves / spawn pieces ("b","q","n","r") onto squares.\nBoard: '+bd,
+      {model:"gpt-4o-mini"}
+    );
+    tx=res.message.content;
+    j=JSON.parse(tx.match(/\{[\s\S]*\}/)[0]);
+    f=pSq(j.from);t=pSq(j.to);
+    if(j.spawn&&t>=0&&b[t]!="k"){b[t]=j.spawn.toLowerCase();pop(t)}
+    else if(f>=0&&t>=0&&b[t]!="k"){if(b[t]!=".")pop(t);b[t]=b[f]!="."?b[f]:"q";b[f]="."}
+    mg="ChatGPT: "+(j.msg||"Your move.");
+    if(!b.includes("K")){ov=1;st="GAME OVER! ChatGPT ate your King!"}
+    else st="Your Turn (Every piece EXCEPT itself)";
+  }catch(e){mg="ChatGPT hiccup! Tap box to sign in again.";st="Your Turn"}
+}
+
+function ai(){
+  if(!b.includes("k")){ov=1;st="YOU WIN! Black King is gone!";return}
+  if(iq==3){gpt();return}
+  ki=b.indexOf("K");kr=Math.floor(ki/8);kc=ki%8;m0=[];
+  for(f=0;f<64;f++)if(ib(b[f]))for(t=0;t<64;t++)if(!ib(b[t])&&okM(f,t,b[f].toUpperCase(),0)){
+    sc=iw(b[t])?V[b[t]]*(iq?14:3):0;sv=b[t];sv2=b[f];b[t]=sv2;b[f]=".";
+    if(b[t]=="p"&&t>=56)b[t]="q";
+    dg=0;if(iq)for(w0=0;w0<64;w0++)if(iw(b[w0])&&okW(w0,t)){dg=V[b[t]]*(iq==2?16:8);break}
+    if(iq==2)for(w1=0;w1<64;w1++)if(ib(b[w1])&&okM(w1,ki,b[w1].toUpperCase(),0))sc+=35;
+    if(iq&&b[t]!="k")sc-=Math.abs(Math.floor(t/8)-kr)+Math.abs(t%8-kc);
+    b[f]=sv2;b[t]=sv;m0.push([f,t,sc-dg+Math.random()*(iq?0.5:40)]);
+  }
+  if(!m0.length){ov=1;st="YOU WIN! Black has no moves!";return}
+  m0.sort((a,d)=>d[2]-a[2]);mv=m0[0];
+  if(b[mv[1]]!=".")pop(mv[1]);
+  if(b[mv[1]]=="K"){ov=1;st="GAME OVER! Black took your King!"}
+  b[mv[1]]=b[mv[0]];b[mv[0]]=".";
+  if(b[mv[1]]=="p"&&mv[1]>=56)b[mv[1]]="q";
+  mg="Bot: Moved "+sq(mv[0])+" to "+sq(mv[1])+".";
+  st="Your Turn (Every piece EXCEPT itself)";
+}
+
+function goA(){
+  if(ov)return;
+  dl=[60,420,1000][rc0];
+  st=iq==3?"Asking real ChatGPT...":"Black thinking...";
+  setTimeout(()=>{if(!ov)ai()},dl);
+}
+
+function pop(i0){
+  cx=40+Math.imul(i0%8,S);cy=48+Math.imul(Math.floor(i0/8),S);
+  for(k=0;k<12;k++)pt0.push({x:cx,y:cy,vx:(Math.random()-0.5)*7,vy:(Math.random()-0.5)*7,l:18});
+}
+
+c.ontouchstart=c.onmousedown=e=>{
+  e.preventDefault();rc=c.getBoundingClientRect();t0=e.touches?e.touches[0]:e;
+  mx=Math.imul(t0.clientX-rc.left,360)/rc.width;my=Math.imul(t0.clientY-rc.top,516)/rc.height;
+  if(my>454){lgn();return}
+  if(my>408&&my<452){if(mx<175)iq=(iq+1)%4;else rc0=(rc0+1)%3;return}
+  if(my>356&&my<402){if(mx<175&&!ov)sp=1-sp;else rst();return}
+  if(ov)return;
+  col=Math.floor((mx-20)/S);row=Math.floor((my-28)/S);
+  if(col<0||col>7||row<0||row>7)return;
+  idx=Math.imul(row,8)+col;
+  if(sp){
+    if(b[idx]!="K"){
+      wn=b[idx]=="k";b[idx]="B";sp=0;vm=[];sl=-1;pop(idx);
+      if(wn){ov=1;st="YOU WIN! Erased Black King!"}else{st="Spawned Bishop!";goA()}
+    }
+    return;
+  }
+  if(sl==-1){if(iw(b[idx]))sel(idx)}
+  else{
+    if(idx==sl){sl=-1;vm=[];return}
+    if(iw(b[idx])){sel(idx);return}
+    if(vm[idx]){
+      wn=b[idx]=="k";if(b[idx]!=".")pop(idx);
+      b[idx]=b[sl];b[sl]=".";if(b[idx]=="P"&&idx<8)b[idx]="Q";
+      sl=-1;vm=[];
+      if(wn){ov=1;st="YOU WIN! Captured Black King!";return}
+      goA();
+    }else{sl=-1;vm=[];st="Illegal! Can't move like itself!"}
+  }
+};
+
+function loop(){
+  x.fillStyle="white";x.fillRect(0,0,360,516);
+  x.fillStyle="black";x.font="bold 12px sans-serif";x.fillText(st,20,18);
+  for(r=0;r<8;r++)for(c0=0;c0<8;c0++){
+    idx=Math.imul(r,8)+c0;
+    x.fillStyle=(r+c0)&1?"silver":"white";
+    x.fillRect(20+Math.imul(c0,S),28+Math.imul(r,S),S,S);
+    if(vm[idx]){x.fillStyle="rgba(0,0,0,0.22)";x.fillRect(20+Math.imul(c0,S),28+Math.imul(r,S),S,S)}
+    if(idx==sl){x.strokeStyle="black";x.lineWidth=3;x.strokeRect(21+Math.imul(c0,S),29+Math.imul(r,S),S-2,S-2)}
+    if(b[idx]!=".")drP(b[idx],40+Math.imul(c0,S),48+Math.imul(r,S));
+  }
+  for(i=pt0.length-1;i>=0;i--){
+    p=pt0[i];p.x+=p.vx;p.y+=p.vy;p.l--;
+    if(p.l>0)x.fillRect(p.x,p.y,4,4);else pt0.splice(i,1);
+  }
+  if(ov){
+    x.fillStyle="rgba(255,255,255,0.85)";x.fillRect(40,145,280,80);
+    x.strokeStyle="black";x.lineWidth=2;x.strokeRect(40,145,280,80);
+    x.fillStyle="black";x.font="bold 14px sans-serif";x.fillText(st,55,180);
+    x.font="12px sans-serif";x.fillText("Tap RESET BOARD below to play again",68,205);
+  }
+  x.strokeStyle="black";x.lineWidth=2;x.strokeRect(20,28,320,320);
+  x.fillStyle=sp?"black":"lightgray";x.fillRect(20,360,150,38);
+  x.fillStyle=sp?"white":"black";x.font="bold 13px sans-serif";x.fillText(sp?"TAP ANY SQUARE":"SPAWN BISHOP",32,384);
+  x.fillStyle="black";x.fillRect(190,360,150,38);
+  x.fillStyle="white";x.fillText("RESET BOARD",218,384);
+  x.fillStyle="lightgray";x.fillRect(20,408,150,38);x.fillRect(190,408,150,38);
+  x.fillStyle="black";x.fillText("IQ: "+["LOW","MID","HIGH","GPT"][iq],58,432);
+  x.fillText("REACT: "+["FAST","MID","SLOW"][rc0],215,432);
+  x.strokeStyle="black";x.lineWidth=1.5;x.strokeRect(20,456,320,46);
+  x.font="11px sans-serif";x.fillText(mg.slice(0,48),27,474);x.fillText(mg.slice(48,96),27,491);
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
